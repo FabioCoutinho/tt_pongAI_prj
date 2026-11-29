@@ -1,6 +1,6 @@
 /*
- * Pong vs pre-trained quantized 8-bit MLP AI with VGA output.
- * Rings preset geometry remains as the game background.
+ * Pong vs pre-trained quantized 8-bit NN AI with VGA output.
+ * Lightweight preset-style animated geometry is used as background.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -63,17 +63,10 @@ module tt_um_fc_pong_ai (
   reg [3:0] ai_score;
   reg [9:0] ring_frame;
 
-  // Quantized MLP: 2 inputs -> 4 hidden ReLU neurons -> 1 signed output.
-  // This is inference only. Weights are fixed software-trained INT8 constants.
-  reg [3:0] ai_state;
-  reg [1:0] ai_hidx;
+  // Quantized NN inference (single-neuron perceptron): 2 inputs -> 1 output.
+  // Weights are fixed INT8 values, evaluated once per frame.
+  reg signed [7:0] nn_b;
   reg signed [15:0] ai_acc;
-  reg signed [7:0] ai_x0;
-  reg signed [7:0] ai_x1;
-  reg signed [7:0] ai_h0;
-  reg signed [7:0] ai_h1;
-  reg signed [7:0] ai_h2;
-  reg signed [7:0] ai_h3;
   reg signed [7:0] ai_move;
 
   function signed [7:0] ball_y_relative;
@@ -93,185 +86,31 @@ module tt_um_fc_pong_ai (
     end
   endfunction
 
-  function signed [7:0] h1_weight;
-    input [1:0] neuron;
-    input [1:0] input_index;
-    begin
-      case ({neuron, input_index})
-        4'b0000: h1_weight = -8'd52;
-        4'b0001: h1_weight = 8'd4;
-        4'b0100: h1_weight = -8'd39;
-        4'b0101: h1_weight = 8'd32;
-        4'b1000: h1_weight = -8'd127;
-        4'b1001: h1_weight = -8'd49;
-        4'b1100: h1_weight = 8'd83;
-        4'b1101: h1_weight = -8'd35;
-        default: h1_weight = 8'd0;
-      endcase
-    end
-  endfunction
-
-  function signed [7:0] h1_bias;
-    input [1:0] neuron;
-    begin
-      case (neuron)
-        2'd0: h1_bias = 8'd37;
-        2'd1: h1_bias = -8'd55;
-        2'd2: h1_bias = 8'd127;
-        2'd3: h1_bias = 8'd47;
-      endcase
-    end
-  endfunction
-
-  function signed [7:0] h2_weight;
-    input [1:0] neuron;
-    begin
-      case (neuron)
-        2'd0: h2_weight = -8'd51;
-        2'd1: h2_weight = 8'd38;
-        2'd2: h2_weight = -8'd127;
-        2'd3: h2_weight = 8'd28;
-      endcase
-    end
-  endfunction
-
-  function signed [15:0] mul_small;
-    input signed [7:0] x;
-    input signed [7:0] w;
-    reg signed [15:0] sx;
-    begin
-      sx = {{8{x[7]}}, x};
-      case (w)
-        8'sd0: mul_small = 16'sd0;
-        8'sd4: mul_small = sx <<< 2;
-        8'sd32: mul_small = sx <<< 5;
-        8'sd83: mul_small = (sx <<< 6) + (sx <<< 4) + (sx <<< 1) + sx;
-        -8'sd52: mul_small = -((sx <<< 5) + (sx <<< 4) + (sx <<< 2));
-        -8'sd39: mul_small = -((sx <<< 5) + (sx <<< 2) + (sx <<< 1) + sx);
-        -8'sd127: mul_small = -((sx <<< 7) - sx);
-        -8'sd49: mul_small = -((sx <<< 5) + (sx <<< 4) + sx);
-        -8'sd35: mul_small = -((sx <<< 5) + (sx <<< 1) + sx);
-        -8'sd51: mul_small = -((sx <<< 5) + (sx <<< 4) + (sx <<< 1) + sx);
-        8'sd38: mul_small = (sx <<< 5) + (sx <<< 2) + (sx <<< 1);
-        8'sd28: mul_small = (sx <<< 4) + (sx <<< 3) + (sx <<< 2);
-        default: mul_small = 16'sd0;
-      endcase
-    end
-  endfunction
-
-  wire signed [7:0] ai_bias_cur = h1_bias(ai_hidx);
   wire [9:0] ball_speed_x_10 = {8'd0, ball_speed_x};
   wire [9:0] ball_speed_y_10 = {8'd0, ball_speed_y};
+  wire signed [7:0] ai_in0 = ball_y_relative(ball_y);
+  wire signed [7:0] ai_in1 = ball_dir_y ? 8'sd2 : -8'sd2;
+  wire signed [15:0] ai_in0_s = {{8{ai_in0[7]}}, ai_in0};
+  wire signed [15:0] ai_in1_s = {{8{ai_in1[7]}}, ai_in1};
+  wire signed [15:0] ai_b_s = {{8{nn_b[7]}}, nn_b};
+  wire signed [15:0] ai_acc_calc = (ai_in0_s <<< 3) + (ai_in1_s <<< 1) + ai_b_s;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      ai_state <= 4'd0;
-      ai_hidx <= 2'd0;
+      nn_b <= 8'sd0;
       ai_acc <= 16'd0;
-      ai_x0 <= 8'd0;
-      ai_x1 <= 8'd0;
-      ai_h0 <= 8'd0;
-      ai_h1 <= 8'd0;
-      ai_h2 <= 8'd0;
-      ai_h3 <= 8'd0;
       ai_move <= 8'd0;
     end else begin
-      case (ai_state)
-        4'd0: begin
-          ai_hidx <= 2'd0;
-          if (frame_tick && ai_enable && running && !is_paused) begin
-            ai_x0 <= ball_y_relative(ball_y);
-            ai_x1 <= ball_dir_y ? 8'd2 : -8'd2;
-            ai_state <= 4'd1;
-          end
-        end
-
-        4'd1: begin
-          ai_acc <= {{8{ai_bias_cur[7]}}, ai_bias_cur};
-          ai_state <= 4'd2;
-        end
-
-        4'd2: begin
-          ai_acc <= ai_acc + mul_small(ai_x0, h1_weight(ai_hidx, 2'd0));
-          ai_state <= 4'd3;
-        end
-
-        4'd3: begin
-          ai_acc <= ai_acc + mul_small(ai_x1, h1_weight(ai_hidx, 2'd1));
-          ai_state <= 4'd4;
-        end
-
-        4'd4: begin
-          if (ai_acc[15]) begin
-            case (ai_hidx)
-              2'd0: ai_h0 <= 8'd0;
-              2'd1: ai_h1 <= 8'd0;
-              2'd2: ai_h2 <= 8'd0;
-              2'd3: ai_h3 <= 8'd0;
-            endcase
-          end else if (ai_acc > 16'sd127) begin
-            case (ai_hidx)
-              2'd0: ai_h0 <= 8'd127;
-              2'd1: ai_h1 <= 8'd127;
-              2'd2: ai_h2 <= 8'd127;
-              2'd3: ai_h3 <= 8'd127;
-            endcase
-          end else begin
-            case (ai_hidx)
-              2'd0: ai_h0 <= ai_acc[7:0];
-              2'd1: ai_h1 <= ai_acc[7:0];
-              2'd2: ai_h2 <= ai_acc[7:0];
-              2'd3: ai_h3 <= ai_acc[7:0];
-            endcase
-          end
-
-          if (ai_hidx == 2'd3) begin
-            ai_state <= 4'd5;
-          end else begin
-            ai_hidx <= ai_hidx + 2'd1;
-            ai_state <= 4'd1;
-          end
-        end
-
-        4'd5: begin
-          ai_acc <= 16'd0;
-          ai_hidx <= 2'd0;
-          ai_state <= 4'd6;
-        end
-
-        4'd6: begin
-          ai_acc <= ai_acc + mul_small(ai_h0, h2_weight(2'd0));
-          ai_state <= 4'd7;
-        end
-
-        4'd7: begin
-          ai_acc <= ai_acc + mul_small(ai_h1, h2_weight(2'd1));
-          ai_state <= 4'd8;
-        end
-
-        4'd8: begin
-          ai_acc <= ai_acc + mul_small(ai_h2, h2_weight(2'd2));
-          ai_state <= 4'd9;
-        end
-
-        4'd9: begin
-          ai_acc <= ai_acc + mul_small(ai_h3, h2_weight(2'd3));
-          ai_state <= 4'd10;
-        end
-
-        4'd10: begin
-          if (ai_acc > 16'sd127) begin
+      if (frame_tick && ai_enable && running && !is_paused) begin
+          ai_acc <= ai_acc_calc;
+          if (ai_acc_calc > 16'sd127) begin
             ai_move <= 8'd127;
-          end else if (ai_acc < -16'sd128) begin
+          end else if (ai_acc_calc < -16'sd128) begin
             ai_move <= -8'd128;
           end else begin
-            ai_move <= ai_acc[7:0];
+            ai_move <= ai_acc_calc[7:0];
           end
-          ai_state <= 4'd0;
-        end
-
-        default: ai_state <= 4'd0;
-      endcase
+      end
     end
   end
 
@@ -398,7 +237,6 @@ module tt_um_fc_pong_ai (
                       (vpos >= ai_y) && (vpos < ai_y + PADDLE_H);
   wire ball_px = (hpos >= ball_x) && (hpos < ball_x + BALL_SIZE) &&
                  (vpos >= ball_y) && (vpos < ball_y + BALL_SIZE);
-  wire center_px = (hpos >= 319) && (hpos <= 320) && vpos[4];
 
   reg [1:0] r_out;
   reg [1:0] g_out;
@@ -413,8 +251,6 @@ module tt_um_fc_pong_ai (
       r_out = 2'b11; g_out = 2'b11; b_out = 2'b00;
     end else if (human_paddle_px || ai_paddle_px) begin
       r_out = 2'b11; g_out = 2'b11; b_out = 2'b11;
-    end else if (center_px) begin
-      r_out = 2'b01; g_out = 2'b01; b_out = 2'b01;
     end
   end
 

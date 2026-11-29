@@ -8,10 +8,10 @@ This submission package is derived from the VGA Playground preset workflow. It r
 
 ## AI
 
-The right paddle uses a pre-trained, INT8-quantized MLP at inference time:
+The right paddle uses a pre-trained, INT8-quantized neural perceptron at inference time:
 
 - 2 inputs
-- 4 hidden ReLU neurons
+- no hidden layer (2->1)
 - 1 output
 - Fixed constants in Verilog
 - Sequential inference once per frame
