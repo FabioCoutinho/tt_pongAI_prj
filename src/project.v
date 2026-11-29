@@ -78,17 +78,17 @@ module tt_um_fc_pong_ai (
 
   function signed [7:0] ball_y_relative;
     input [9:0] y;
-    reg [9:0] d;
-    reg signed [7:0] half_d;
+    reg signed [10:0] centered;
+    reg signed [10:0] half_centered;
     begin
-      if (y >= 10'd240) begin
-        d = y - 10'd240;
-        half_d = $signed({1'b0, d[7:1]});
-        ball_y_relative = half_d;
+      centered = $signed({1'b0, y}) - 11'sd240;
+      half_centered = centered >>> 1;
+      if (half_centered > 11'sd127) begin
+        ball_y_relative = 8'sd127;
+      end else if (half_centered < -11'sd128) begin
+        ball_y_relative = -8'sd128;
       end else begin
-        d = 10'd240 - y;
-        half_d = $signed({1'b0, d[7:1]});
-        ball_y_relative = -half_d;
+        ball_y_relative = half_centered[7:0];
       end
     end
   endfunction
@@ -162,8 +162,6 @@ module tt_um_fc_pong_ai (
   wire signed [7:0] ai_bias_cur = h1_bias(ai_hidx);
   wire [9:0] ball_speed_x_10 = {8'd0, ball_speed_x};
   wire [9:0] ball_speed_y_10 = {8'd0, ball_speed_y};
-  wire [9:0] human_score_w = {3'b000, human_score, 3'b000};
-  wire [9:0] ai_score_w = {3'b000, ai_score, 3'b000};
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -391,16 +389,8 @@ module tt_um_fc_pong_ai (
     end
   end
 
-  // Rings preset geometry for the background.
-  wire signed [10:0] cx = $signed({1'b0, hpos}) - 11'sd320;
-  wire signed [10:0] cy = $signed({1'b0, vpos}) - 11'sd240;
-  wire [9:0] abs_x = cx[10] ? (~cx[9:0] + 10'd1) : cx[9:0];
-  wire [9:0] abs_y = cy[10] ? (~cy[9:0] + 10'd1) : cy[9:0];
-  wire [9:0] max_d = (abs_x > abs_y) ? abs_x : abs_y;
-  wire [9:0] min_d = (abs_x < abs_y) ? abs_x : abs_y;
-  wire [9:0] radius = max_d + {1'b0, min_d[9:1]};
-  wire [7:0] anim_offset = ring_frame[7:0];
-  wire [7:0] ring_phase = radius[7:0] + anim_offset;
+  // Lightweight Stripes-style animated background (preset-compliant and area-friendly).
+  wire [7:0] ring_phase = hpos[7:0] + ring_frame[7:0];
 
   wire human_paddle_px = (hpos >= PADDLE_LEFT_X) && (hpos < PADDLE_LEFT_X + PADDLE_W) &&
                          (vpos >= human_y) && (vpos < human_y + PADDLE_H);
@@ -409,8 +399,6 @@ module tt_um_fc_pong_ai (
   wire ball_px = (hpos >= ball_x) && (hpos < ball_x + BALL_SIZE) &&
                  (vpos >= ball_y) && (vpos < ball_y + BALL_SIZE);
   wire center_px = (hpos >= 319) && (hpos <= 320) && vpos[4];
-  wire human_score_px = (vpos < 10'd8) && (hpos >= 10'd16) && (hpos < (10'd16 + human_score_w));
-  wire ai_score_px = (vpos < 10'd8) && (hpos >= (10'd624 - ai_score_w)) && (hpos < 10'd624);
 
   reg [1:0] r_out;
   reg [1:0] g_out;
@@ -425,8 +413,6 @@ module tt_um_fc_pong_ai (
       r_out = 2'b11; g_out = 2'b11; b_out = 2'b00;
     end else if (human_paddle_px || ai_paddle_px) begin
       r_out = 2'b11; g_out = 2'b11; b_out = 2'b11;
-    end else if (human_score_px || ai_score_px) begin
-      r_out = 2'b00; g_out = 2'b11; b_out = 2'b00;
     end else if (center_px) begin
       r_out = 2'b01; g_out = 2'b01; b_out = 2'b01;
     end
@@ -443,6 +429,6 @@ module tt_um_fc_pong_ai (
 
   assign uio_out = 8'b0;
   assign uio_oe = 8'b0;
-  wire _unused = &{ena, uio_in, ring_phase[3:0], radius[9:8], min_d[0]};
+  wire _unused = &{ena, uio_in, ring_phase[3:0]};
 
 endmodule

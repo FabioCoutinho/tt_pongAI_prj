@@ -1,6 +1,6 @@
 # Tiny Tapeout - Pong vs Quantized AI
 
-This submission package is derived from the **Rings** preset workflow in VGA Playground. It renders a live Pong match over the animated VGA rings background.
+This submission package is derived from the VGA Playground preset workflow. It renders a live Pong match over a lightweight animated VGA background.
 
 ## Top module
 

@@ -3,7 +3,7 @@ project:
   title:        "Pong vs Quantized AI"
   author:       "FC"
   discord:      ""
-  description:  "Human vs 8-bit quantized MLP AI Pong game with VGA rings background"
+  description:  "Human vs 8-bit quantized MLP AI Pong game with lightweight animated VGA background"
   language:     "Verilog"
   clock_hz:     25000000
   tiles:        "1x1"

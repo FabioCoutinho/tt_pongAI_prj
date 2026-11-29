@@ -1,6 +1,6 @@
 ## How it works
 
-This design is derived from the **Rings** preset allowed by the VGA Playground advanced workshop. A VGA Pong match is rendered over the animated rings background.
+This design is derived from the allowed VGA Playground preset flow (using a lightweight animated pattern background). A VGA Pong match is rendered over this animated layer.
 
 The left paddle is controlled by the human inputs. The right paddle is controlled by a pre-trained, INT8-quantized inference-only MLP:
 
