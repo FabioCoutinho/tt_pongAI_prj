@@ -67,7 +67,6 @@ module tt_um_fc_pong_ai (
   // This is inference only. Weights are fixed software-trained INT8 constants.
   reg [3:0] ai_state;
   reg [1:0] ai_hidx;
-  reg [1:0] ai_phase;
   reg signed [15:0] ai_acc;
   reg signed [7:0] ai_x0;
   reg signed [7:0] ai_x1;
@@ -80,13 +79,16 @@ module tt_um_fc_pong_ai (
   function signed [7:0] ball_y_relative;
     input [9:0] y;
     reg [9:0] d;
+    reg signed [7:0] half_d;
     begin
       if (y >= 10'd240) begin
         d = y - 10'd240;
-        ball_y_relative = d >> 1;
+        half_d = $signed({1'b0, d[7:1]});
+        ball_y_relative = half_d;
       end else begin
         d = 10'd240 - y;
-        ball_y_relative = -(d >> 1);
+        half_d = $signed({1'b0, d[7:1]});
+        ball_y_relative = -half_d;
       end
     end
   endfunction
@@ -133,11 +135,16 @@ module tt_um_fc_pong_ai (
     end
   endfunction
 
+  wire signed [7:0] ai_bias_cur = h1_bias(ai_hidx);
+  wire [9:0] ball_speed_x_10 = {8'd0, ball_speed_x};
+  wire [9:0] ball_speed_y_10 = {8'd0, ball_speed_y};
+  wire [9:0] human_score_w = {3'b000, human_score, 3'b000};
+  wire [9:0] ai_score_w = {3'b000, ai_score, 3'b000};
+
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       ai_state <= 4'd0;
       ai_hidx <= 2'd0;
-      ai_phase <= 2'd0;
       ai_acc <= 16'd0;
       ai_x0 <= 8'd0;
       ai_x1 <= 8'd0;
@@ -149,7 +156,6 @@ module tt_um_fc_pong_ai (
     end else begin
       case (ai_state)
         4'd0: begin
-          ai_phase <= 2'd0;
           ai_hidx <= 2'd0;
           if (frame_tick && ai_enable && running && !is_paused) begin
             ai_x0 <= ball_y_relative(ball_y);
@@ -159,8 +165,7 @@ module tt_um_fc_pong_ai (
         end
 
         4'd1: begin
-          ai_acc <= h1_bias(ai_hidx);
-          ai_phase <= 2'd1;
+          ai_acc <= {{8{ai_bias_cur[7]}}, ai_bias_cur};
           ai_state <= 4'd2;
         end
 
@@ -317,12 +322,12 @@ module tt_um_fc_pong_ai (
                 if (ball_y >= 10'd472) begin
                   ball_y <= 10'd472;
                   ball_dir_y <= 1'b0;
-                end else ball_y <= ball_y + ball_speed_y;
+                end else ball_y <= ball_y + ball_speed_y_10;
               end else begin
-                if (ball_y <= ball_speed_y) begin
+                if (ball_y <= ball_speed_y_10) begin
                   ball_y <= 10'd0;
                   ball_dir_y <= 1'b1;
-                end else ball_y <= ball_y - ball_speed_y;
+                end else ball_y <= ball_y - ball_speed_y_10;
               end
 
               // Horizontal motion and paddle/score handling.
@@ -338,21 +343,21 @@ module tt_um_fc_pong_ai (
                   ball_speed_x <= 2'd1;
                   ball_speed_y <= 2'd1;
                 end else begin
-                  ball_x <= ball_x + ball_speed_x;
+                  ball_x <= ball_x + ball_speed_x_10;
                 end
               end else begin
                 if (hit_left_x && hit_human_y) begin
                   ball_dir_x <= 1'b1;
                   ball_x <= PADDLE_LEFT_X + PADDLE_W;
                   if (adaptive && ball_speed_x < 2'd3) ball_speed_x <= ball_speed_x + 2'd1;
-                end else if (ball_x <= ball_speed_x) begin
+                end else if (ball_x <= ball_speed_x_10) begin
                   ai_score <= (ai_score == 4'd15) ? 4'd15 : ai_score + 4'd1;
                   serve_to_right <= 1'b1;
                   serve_ready <= 1'b1;
                   ball_speed_x <= 2'd1;
                   ball_speed_y <= 2'd1;
                 end else begin
-                  ball_x <= ball_x - ball_speed_x;
+                  ball_x <= ball_x - ball_speed_x_10;
                 end
               end
             end
@@ -380,8 +385,8 @@ module tt_um_fc_pong_ai (
   wire ball_px = (hpos >= ball_x) && (hpos < ball_x + BALL_SIZE) &&
                  (vpos >= ball_y) && (vpos < ball_y + BALL_SIZE);
   wire center_px = (hpos >= 319) && (hpos <= 320) && vpos[4];
-  wire human_score_px = (vpos < 8) && (hpos >= 16) && (hpos < 16 + {human_score, 3'b000});
-  wire ai_score_px = (vpos < 8) && (hpos >= 624 - {ai_score, 3'b000}) && (hpos < 624);
+  wire human_score_px = (vpos < 10'd8) && (hpos >= 10'd16) && (hpos < (10'd16 + human_score_w));
+  wire ai_score_px = (vpos < 10'd8) && (hpos >= (10'd624 - ai_score_w)) && (hpos < 10'd624);
 
   reg [1:0] r_out;
   reg [1:0] g_out;
@@ -414,6 +419,6 @@ module tt_um_fc_pong_ai (
 
   assign uio_out = 8'b0;
   assign uio_oe = 8'b0;
-  wire _unused = &{ena, uio_in, ring_phase[3:0]};
+  wire _unused = &{ena, uio_in, ring_phase[3:0], radius[9:8], min_d[0]};
 
 endmodule
