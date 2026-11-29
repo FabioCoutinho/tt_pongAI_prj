@@ -24,6 +24,9 @@ endif
 COMPILE_ARGS += -I$(SRC_DIR)
 VERILOG_SOURCES += $(PWD)/tb.v
 TOPLEVEL = tb
+# Keep compatibility across cocotb versions used by CI images.
+MODULE = test
 COCOTB_TEST_MODULES = test
+COCOTB_RESULTS_FILE = results.xml
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
