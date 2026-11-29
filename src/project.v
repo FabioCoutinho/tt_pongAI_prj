@@ -135,6 +135,30 @@ module tt_um_fc_pong_ai (
     end
   endfunction
 
+  function signed [15:0] mul_small;
+    input signed [7:0] x;
+    input signed [7:0] w;
+    reg signed [15:0] sx;
+    begin
+      sx = {{8{x[7]}}, x};
+      case (w)
+        8'sd0: mul_small = 16'sd0;
+        8'sd4: mul_small = sx <<< 2;
+        8'sd32: mul_small = sx <<< 5;
+        8'sd83: mul_small = (sx <<< 6) + (sx <<< 4) + (sx <<< 1) + sx;
+        -8'sd52: mul_small = -((sx <<< 5) + (sx <<< 4) + (sx <<< 2));
+        -8'sd39: mul_small = -((sx <<< 5) + (sx <<< 2) + (sx <<< 1) + sx);
+        -8'sd127: mul_small = -((sx <<< 7) - sx);
+        -8'sd49: mul_small = -((sx <<< 5) + (sx <<< 4) + sx);
+        -8'sd35: mul_small = -((sx <<< 5) + (sx <<< 1) + sx);
+        -8'sd51: mul_small = -((sx <<< 5) + (sx <<< 4) + (sx <<< 1) + sx);
+        8'sd38: mul_small = (sx <<< 5) + (sx <<< 2) + (sx <<< 1);
+        8'sd28: mul_small = (sx <<< 4) + (sx <<< 3) + (sx <<< 2);
+        default: mul_small = 16'sd0;
+      endcase
+    end
+  endfunction
+
   wire signed [7:0] ai_bias_cur = h1_bias(ai_hidx);
   wire [9:0] ball_speed_x_10 = {8'd0, ball_speed_x};
   wire [9:0] ball_speed_y_10 = {8'd0, ball_speed_y};
@@ -170,12 +194,12 @@ module tt_um_fc_pong_ai (
         end
 
         4'd2: begin
-          ai_acc <= ai_acc + ai_x0 * h1_weight(ai_hidx, 2'd0);
+          ai_acc <= ai_acc + mul_small(ai_x0, h1_weight(ai_hidx, 2'd0));
           ai_state <= 4'd3;
         end
 
         4'd3: begin
-          ai_acc <= ai_acc + ai_x1 * h1_weight(ai_hidx, 2'd1);
+          ai_acc <= ai_acc + mul_small(ai_x1, h1_weight(ai_hidx, 2'd1));
           ai_state <= 4'd4;
         end
 
@@ -218,22 +242,22 @@ module tt_um_fc_pong_ai (
         end
 
         4'd6: begin
-          ai_acc <= ai_acc + ai_h0 * h2_weight(2'd0);
+          ai_acc <= ai_acc + mul_small(ai_h0, h2_weight(2'd0));
           ai_state <= 4'd7;
         end
 
         4'd7: begin
-          ai_acc <= ai_acc + ai_h1 * h2_weight(2'd1);
+          ai_acc <= ai_acc + mul_small(ai_h1, h2_weight(2'd1));
           ai_state <= 4'd8;
         end
 
         4'd8: begin
-          ai_acc <= ai_acc + ai_h2 * h2_weight(2'd2);
+          ai_acc <= ai_acc + mul_small(ai_h2, h2_weight(2'd2));
           ai_state <= 4'd9;
         end
 
         4'd9: begin
-          ai_acc <= ai_acc + ai_h3 * h2_weight(2'd3);
+          ai_acc <= ai_acc + mul_small(ai_h3, h2_weight(2'd3));
           ai_state <= 4'd10;
         end
 
