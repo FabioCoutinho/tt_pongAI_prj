@@ -1,20 +1,40 @@
-<!---
-
-This file is used to generate your project datasheet. Please fill in the information below and delete any unused
-sections.
-
-You can also include images in this folder and reference them in the markdown. Each image must be less than
-512 kb in size, and the combined size of all images must be less than 1 MB.
--->
-
 ## How it works
 
-Explain how your project works
+This design is derived from the **Rings** preset allowed by the VGA Playground advanced workshop. A VGA Pong match is rendered over the animated rings background.
+
+The left paddle is controlled by the human inputs. The right paddle is controlled by a pre-trained, INT8-quantized inference-only MLP:
+
+- 2 signed INT8 inputs: ball vertical offset and vertical direction
+- 4 hidden ReLU neurons
+- 1 signed INT8 output controlling paddle movement
+- Fixed weights stored as Verilog constants
+- One sequential inference every frame, avoiding large combinational multipliers
+
+No neural-network training occurs in the chip. All weights are software-pretrained and quantized offline.
+
+## Controls
+
+- **ui_in[0] Human UP**: move the left paddle up
+- **ui_in[1] Human DOWN**: move the left paddle down
+- **ui_in[2] AI ENABLE**: enable MLP control of the right paddle
+- **ui_in[3] START**: start the match
+- **ui_in[4] PAUSE**: pause match motion
+- **ui_in[5] RESET**: reset score and positions
+- **ui_in[6] SERVE**: launch the ball after a score
+- **ui_in[7] ADAPTIVE**: increase ball and MLP challenge speed on paddle hits
 
 ## How to test
 
-Explain how to use your project
+1. Connect a Tiny VGA PMOD (RGB222) to the Tiny Tapeout board.
+2. Connect it to a VGA monitor.
+3. Power the board and release reset.
+4. Set **ui_in[2]** high to enable the AI paddle.
+5. Pulse **ui_in[3]** to start and **ui_in[6]** to serve.
+6. Hold **ui_in[0]** or **ui_in[1]** to move the human paddle.
+7. Toggle **ui_in[7]** to enable adaptive difficulty.
+8. Assert **ui_in[4]** to pause or **ui_in[5]** to reset the match.
 
 ## External hardware
 
-List external hardware used in your project (e.g. PMOD, LED display, etc), if any
+- Tiny VGA PMOD (RGB222)
+- VGA-compatible monitor
