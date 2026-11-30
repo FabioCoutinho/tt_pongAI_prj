@@ -17,9 +17,13 @@ COMPILE_ARGS += -DSIM
 COMPILE_ARGS += -DUSE_POWER_PINS
 VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
 
-ifeq ($(PDK),gf180mcuD)
 # Library must precede tb.v: its `default_nettype none would otherwise leak into the library
+ifeq ($(PDK),gf180mcuD)
 VERILOG_SOURCES := $(PDK_ROOT)/$(PDK)/libs.ref/gf180mcu_fd_sc_mcu7t5v0/verilog/primitives.v $(PDK_ROOT)/$(PDK)/libs.ref/gf180mcu_fd_sc_mcu7t5v0/verilog/gf180mcu_fd_sc_mcu7t5v0.v $(VERILOG_SOURCES)
+else ifeq ($(PDK),sky130A)
+VERILOG_SOURCES := $(PDK_ROOT)/$(PDK)/libs.ref/sky130_fd_sc_hd/verilog/primitives.v $(PDK_ROOT)/$(PDK)/libs.ref/sky130_fd_sc_hd/verilog/sky130_fd_sc_hd.v $(VERILOG_SOURCES)
+else
+$(error Unsupported gate-level PDK: $(PDK))
 endif
 
 .PHONY: all clean

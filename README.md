@@ -36,3 +36,5 @@ The right paddle uses a pre-trained, INT8-quantized neural perceptron at inferen
 - `test/` - Cocotb testbench
 
 This package follows the advanced-workshop GDS flow: download the VGA Playground project, retain `src` and `test` folder structure, update the unique module name and `info.yaml`, and keep `hvsync_generator.v` in `PROJECT_SOURCES`.
+
+The GDS workflow targets the `sky130A` PDK. After pushing changes, wait for the GDS workflow and precheck to succeed, then submit the new `tt_submission` artifact rather than an older GF180 build.
