@@ -14,11 +14,12 @@ SIM_BUILD = sim_build/gl
 COMPILE_ARGS += -DGL_TEST
 COMPILE_ARGS += -DFUNCTIONAL
 COMPILE_ARGS += -DSIM
+COMPILE_ARGS += -DUSE_POWER_PINS
 VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
 
 ifeq ($(PDK),gf180mcuD)
-VERILOG_SOURCES += $(PDK_ROOT)/$(PDK)/libs.ref/gf180mcu_fd_sc_mcu7t5v0/verilog/primitives.v
-VERILOG_SOURCES += $(PDK_ROOT)/$(PDK)/libs.ref/gf180mcu_fd_sc_mcu7t5v0/verilog/gf180mcu_fd_sc_mcu7t5v0.v
+# Library must precede tb.v: its `default_nettype none would otherwise leak into the library
+VERILOG_SOURCES := $(PDK_ROOT)/$(PDK)/libs.ref/gf180mcu_fd_sc_mcu7t5v0/verilog/primitives.v $(PDK_ROOT)/$(PDK)/libs.ref/gf180mcu_fd_sc_mcu7t5v0/verilog/gf180mcu_fd_sc_mcu7t5v0.v $(VERILOG_SOURCES)
 endif
 
 .PHONY: all clean
@@ -26,7 +27,7 @@ all: gate_smoke
 
 gate_smoke:
 	mkdir -p $(SIM_BUILD)
-	iverilog -g2012 -o $(SIM_BUILD)/tb.vvp $(VERILOG_SOURCES)
+	iverilog -g2012 -s tb $(COMPILE_ARGS) -o $(SIM_BUILD)/tb.vvp $(VERILOG_SOURCES)
 	vvp $(SIM_BUILD)/tb.vvp
 	printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?><testsuite name="gl_test" tests="1" failures="0" errors="0"><testcase classname="gate" name="gate_smoke"/></testsuite>' > results.xml
 
