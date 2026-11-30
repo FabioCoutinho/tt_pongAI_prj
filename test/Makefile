@@ -34,6 +34,3 @@ COCOTB_TEST_MODULES = test
 COCOTB_RESULTS_FILE = results.xml
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
-
-clean::
-	rm -rf sim_build __pycache__ results.xml tb.vcd tb.fst output
