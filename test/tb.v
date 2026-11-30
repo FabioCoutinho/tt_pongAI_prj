@@ -17,6 +17,10 @@ module tb ();
   wire [7:0] uo_out;
   wire [7:0] uio_out;
   wire [7:0] uio_oe;
+`ifdef GL_TEST
+  supply1 VPWR;
+  supply0 VGND;
+`endif
 
   tt_um_fc_pong_ai user_project (
       .ui_in(ui_in),
@@ -27,6 +31,11 @@ module tb ();
       .ena(ena),
       .clk(clk),
       .rst_n(rst_n)
+`ifdef GL_TEST
+      ,
+      .VPWR(VPWR),
+      .VGND(VGND)
+`endif
   );
 
   initial begin
