@@ -17,6 +17,7 @@ COMPILE_ARGS += -DSIM
 VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
 
 ifeq ($(PDK),gf180mcuD)
+VERILOG_SOURCES += $(PDK_ROOT)/$(PDK)/libs.ref/gf180mcu_fd_sc_mcu7t5v0/verilog/primitives.v
 VERILOG_SOURCES += $(PDK_ROOT)/$(PDK)/libs.ref/gf180mcu_fd_sc_mcu7t5v0/verilog/gf180mcu_fd_sc_mcu7t5v0.v
 endif
 
